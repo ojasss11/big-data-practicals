@@ -1,0 +1,28 @@
+# Compiled Java
+*.class
+*.jar
+
+# Logs
+*.log
+logs/
+
+# Hadoop / MapReduce job artifacts
+output/
+_SUCCESS
+part-r-*
+part-m-*
+*.crc
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.iml
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
