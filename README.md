@@ -1,34 +1,85 @@
-# Big Data Practicals
+<p align="center">
+  <a href="https://hadoop.apache.org/"><img src="https://img.shields.io/badge/Apache%20Hadoop-3.x-yellow?logo=apachehadoop&logoColor=white" alt="Apache Hadoop"></a>
+  <a href="https://openjdk.org/"><img src="https://img.shields.io/badge/Java-8%2B-red?logo=openjdk&logoColor=white" alt="Java"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/liamdev07/big-data-practicals"><img src="https://img.shields.io/badge/Open%20Source-Yes-brightgreen" alt="Open Source"></a>
+  <a href="https://github.com/liamdev07/big-data-practicals/stargazers"><img src="https://img.shields.io/github/stars/liamdev07/big-data-practicals?style=social" alt="GitHub stars"></a>
+</p>
 
-[![Hadoop](https://img.shields.io/badge/Apache-Hadoop-yellow?logo=apachehadoop&logoColor=white)](https://hadoop.apache.org/)
-[![HDFS](https://img.shields.io/badge/Storage-HDFS-informational)](Practical-01-HDFS-Operations/README.md)
-[![MapReduce](https://img.shields.io/badge/Compute-MapReduce-orange)](Practical-02-MapReduce-WordCount/README.md)
-[![Course](https://img.shields.io/badge/03023401PE02-Big_Data_Framework-blue)](#course-information)
-[![Platform](https://img.shields.io/badge/OS-Windows-0078D6?logo=windows&logoColor=white)](#environment-setup)
+<h1 align="center">Big Data Practicals</h1>
 
-Laboratory repository for **Big Data Framework** — local Hadoop (HDFS + MapReduce/YARN) exercises with recorded commands, outputs, and viva notes.
-
----
-
-## Course information
-
-| Field | Detail |
-|-------|--------|
-| **Course title** | Big Data Framework |
-| **Course code** | **03023401PE02** |
-| **Labs in this repo** | Practical 01 (HDFS), Practical 02 (MapReduce WordCount) |
-| **Runtime** | Apache Hadoop (pseudo-distributed / single-node), Windows PowerShell |
-| **Install root used in labs** | `C:\hadoop` |
-| **Project root** | `C:\hadoop\big-data-practicals` |
+<p align="center">
+  Hands-on Apache Hadoop labs: <strong>HDFS</strong> operations and <strong>MapReduce WordCount</strong>.<br>
+  Course: <strong>Big Data Framework</strong> (<code>03023401PE02</code>)
+</p>
 
 ---
 
-## Practicals index
+## Table of contents
 
-| # | Practical | Focus | Evidence | Guide |
-|---|-----------|--------|----------|--------|
-| 01 | **HDFS Operations** | Daemons, `mkdir`, `put` / `ls` / `cat`, `cp` / `mv` / `get` | [screenshots](Practical-01-HDFS-Operations/screenshots/) | [README](Practical-01-HDFS-Operations/README.md) |
-| 02 | **MapReduce WordCount** | Mapper, reducer, YARN, `part-r-00000`, `_SUCCESS` | [screenshots](Practical-02-MapReduce-WordCount/screenshots/) | [README](Practical-02-MapReduce-WordCount/README.md) |
+- [Quick start](#quick-start)
+- [Practicals](#practicals)
+- [Repository layout](#repository-layout)
+- [Prerequisites](#prerequisites)
+- [Environment](#environment)
+- [Cluster lifecycle](#cluster-lifecycle)
+- [Contributing](#contributing)
+- [License](#license)
+- [Quick reference cheatsheet](#quick-reference-cheatsheet)
+
+---
+
+## Quick start
+
+> [!TIP]
+> Clone first, then set `JAVA_HOME` and `HADOOP_HOME` before starting daemons. Hadoop `bin` and `sbin` must be on `PATH`.
+
+**PowerShell**
+
+```powershell
+git clone https://github.com/liamdev07/big-data-practicals.git
+Set-Location big-data-practicals
+```
+
+**Bash**
+
+```bash
+git clone https://github.com/liamdev07/big-data-practicals.git
+cd big-data-practicals
+```
+
+Continue with [Practical 01](Practical-01-HDFS-Operations/README.md) and [Practical 02](Practical-02-MapReduce-WordCount/README.md).
+
+---
+
+## Practicals
+
+| # | Module | What you learn | Guide |
+|---|--------|----------------|-------|
+| 01 | HDFS Operations | NameNode / DataNode, `mkdir`, `put`, `ls`, `cat`, `cp`, `mv`, `get` | [README](Practical-01-HDFS-Operations/README.md) |
+| 02 | MapReduce WordCount | YARN, `TokenizerMapper`, `IntSumReducer`, `_SUCCESS` / `part-r-*` | [README](Practical-02-MapReduce-WordCount/README.md) |
+
+```mermaid
+flowchart LR
+  subgraph storage [HDFS]
+    NN[NameNode]
+    DN[DataNode]
+  end
+  subgraph compute [YARN + MapReduce]
+    RM[ResourceManager]
+    NM[NodeManager]
+    MR[WordCount job]
+  end
+  Client --> NN
+  NN --> DN
+  Client --> RM
+  RM --> NM
+  NM --> MR
+  MR --> DN
+```
+
+> [!NOTE]
+> Practical 01 is **storage**. Practical 02 is **compute**. Both assume a single-node (pseudo-distributed) Hadoop cluster.
 
 ---
 
@@ -36,97 +87,161 @@ Laboratory repository for **Big Data Framework** — local Hadoop (HDFS + MapRed
 
 ```text
 big-data-practicals/
-│
-├── README.md                          ← this file
+├── LICENSE
+├── README.md
 ├── .gitignore
-│
 ├── Practical-01-HDFS-Operations/
 │   ├── README.md
 │   ├── data/
-│   │   ├── input.txt
-│   │   └── downloaded_input.txt
 │   ├── screenshots/
-│   │   ├── 01_hdfs_daemons_and_mkdir.png
-│   │   ├── 02_hdfs_put_ls_cat.png
-│   │   ├── 03_hdfs_cp_mv_get.png
-│   │   ├── 04_hdfs_daemons_mkdir_local_file.png
-│   │   └── 05_hdfs_cp_mv_get_workspace.png
 │   └── scripts/
-│
 └── Practical-02-MapReduce-WordCount/
     ├── README.md
     ├── data/
-    │   └── input.txt
     ├── screenshots/
-    │   └── 03_mapreduce_wordcount_output.png
     ├── scripts/
     └── src/
         └── WordCount.java
 ```
 
-Generated artifacts (`*.class`, `*.jar`, `output/`, `_SUCCESS`, logs, `.vscode/`) are listed in [`.gitignore`](.gitignore) and are not part of source control.
+Build products (`*.class`, `*.jar`, `output/`, `_SUCCESS`, logs) are ignored. See [`.gitignore`](.gitignore).
 
 ---
 
-## Environment setup
+## Prerequisites
 
-### 1. Prerequisites
+| Requirement | Notes |
+|-------------|--------|
+| JDK 8+ | Match the version your Hadoop binary was built with. |
+| Apache Hadoop | Unpack a release and point `HADOOP_HOME` at it. |
+| Windows extras | Native `winutils` if you run Hadoop on Windows. |
+| Shell | PowerShell or CMD on Windows; bash (or zsh) on Linux/macOS. |
 
-- **JDK 8** (or the version required by your Hadoop build) — `java -version`, `javac -version`
-- **Apache Hadoop** unpacked under `C:\hadoop` (or set `HADOOP_HOME` accordingly)
-- **Windows** with Hadoop Windows binaries / `winutils` if required by your distribution
-- **PowerShell** with Hadoop `bin` and `sbin` on `PATH`
-
-### 2. Environment variables (typical)
-
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Java\jdk1.8.0_xxx"   # your JDK path
-$env:HADOOP_HOME = "C:\hadoop"
-$env:PATH = "$env:JAVA_HOME\bin;$env:HADOOP_HOME\bin;$env:HADOOP_HOME\sbin;$env:PATH"
-```
-
-Persist these via **System Properties → Environment Variables** so new terminals inherit them.
-
-### 3. Start / stop cluster
+**PowerShell**
 
 ```powershell
-jps
-start-dfs.cmd          # NameNode + DataNode
-start-yarn.cmd         # ResourceManager + NodeManager (MapReduce)
-jps                    # confirm daemons
-
-# when finished
-stop-yarn.cmd
-stop-dfs.cmd
-```
-
-### 4. Sanity checks
-
-```powershell
-hdfs dfs -ls /
+java -version
+javac -version
 hadoop version
 ```
 
-### 5. Clone and work locally
+**Bash**
 
-```powershell
-cd C:\hadoop\big-data-practicals
-# Local git identity for this repo is configured as:
-#   user.name  = liamdev07
-#   user.email = hello.liam1107@gmail.com
+```bash
+java -version
+javac -version
+hadoop version
 ```
 
-Do not push until you are ready; this workspace is initialized for local commits only.
+---
+
+## Environment
+
+> [!IMPORTANT]
+> Use **your** install paths. Never commit personal drive letters, usernames, or emails.
+
+**PowerShell**
+
+```powershell
+$env:JAVA_HOME = "C:\Path\To\jdk"
+$env:HADOOP_HOME = "C:\Path\To\hadoop"
+$env:PATH = "$env:JAVA_HOME\bin;$env:HADOOP_HOME\bin;$env:HADOOP_HOME\sbin;$env:PATH"
+```
+
+**Bash**
+
+```bash
+export JAVA_HOME="/usr/lib/jvm/java-8-openjdk"   # example
+export HADOOP_HOME="/opt/hadoop"                 # example
+export PATH="$JAVA_HOME/bin:$HADOOP_HOME/bin:$HADOOP_HOME/sbin:$PATH"
+```
+
+Persist variables in Windows Environment Variables or `~/.bashrc` / `~/.zshrc`.
 
 ---
 
-## Quick links
+## Cluster lifecycle
 
-- [Practical 01 — HDFS Operations](Practical-01-HDFS-Operations/README.md) — architecture (NameNode / DataNode), CLI lab, viva Q&A  
-- [Practical 02 — MapReduce WordCount](Practical-02-MapReduce-WordCount/README.md) — pipeline, `TokenizerMapper` / `IntSumReducer`, job runbook, viva Q&A  
+| Action | Bash | PowerShell / CMD |
+|--------|------|------------------|
+| Start HDFS | `start-dfs.sh` | `start-dfs.cmd` |
+| Start YARN | `start-yarn.sh` | `start-yarn.cmd` |
+| Stop YARN | `stop-yarn.sh` | `stop-yarn.cmd` |
+| Stop HDFS | `stop-dfs.sh` | `stop-dfs.cmd` |
+| List JVMs | `jps` | `jps` |
+
+**PowerShell**
+
+```powershell
+jps
+start-dfs.cmd
+start-yarn.cmd
+jps
+hdfs dfs -ls /
+```
+
+**Bash**
+
+```bash
+jps
+start-dfs.sh
+start-yarn.sh
+jps
+hdfs dfs -ls /
+```
+
+<details>
+<summary><b>Click to expand: example <code>jps</code> after a full start</b></summary>
+
+```text
+NameNode
+DataNode
+ResourceManager
+NodeManager
+Jps
+```
+
+Process IDs vary per machine. Names above are what matter.
+
+</details>
 
 ---
 
-## License / academic use
+## Contributing
 
-Prepared for coursework under **Big Data Framework (03023401PE02)**. Hadoop is Apache-licensed software; this repo contains student lab notes, sample data, and source for WordCount.
+1. Fork and clone your fork.
+2. Create a topic branch (`git checkout -b docs/fix-hdfs-steps`).
+3. Keep docs platform-agnostic (no personal home paths, usernames, or emails).
+4. Use relative screenshot paths with forward slashes.
+5. Open a pull request against [liamdev07/big-data-practicals](https://github.com/liamdev07/big-data-practicals).
+
+> [!TIP]
+> Describe Hadoop version and OS in every issue and PR.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+Apache Hadoop is a separate Apache License 2.0 project; this repository contains lab notes, sample data, and example MapReduce source.
+
+---
+
+## Quick reference cheatsheet
+
+| Task | PowerShell | Bash |
+|------|------------|------|
+| Clone | `git clone https://github.com/liamdev07/big-data-practicals.git` | same |
+| Enter repo | `Set-Location big-data-practicals` | `cd big-data-practicals` |
+| Set Java | `$env:JAVA_HOME = "..."` | `export JAVA_HOME="..."` |
+| Set Hadoop | `$env:HADOOP_HOME = "..."` | `export HADOOP_HOME="..."` |
+| Start HDFS | `start-dfs.cmd` | `start-dfs.sh` |
+| Start YARN | `start-yarn.cmd` | `start-yarn.sh` |
+| Stop YARN | `stop-yarn.cmd` | `stop-yarn.sh` |
+| Stop HDFS | `stop-dfs.cmd` | `stop-dfs.sh` |
+| List JVMs | `jps` | `jps` |
+| List HDFS root | `hdfs dfs -ls /` | `hdfs dfs -ls /` |
+| Hadoop version | `hadoop version` | `hadoop version` |
+| Practical 01 | [HDFS Operations](Practical-01-HDFS-Operations/README.md) | same |
+| Practical 02 | [MapReduce WordCount](Practical-02-MapReduce-WordCount/README.md) | same |

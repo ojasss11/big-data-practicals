@@ -1,78 +1,117 @@
-# Practical 01 — HDFS Operations
+<p align="center">
+  <a href="https://hadoop.apache.org/docs/stable/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html"><img src="https://img.shields.io/badge/Apache%20Hadoop-HDFS-yellow?logo=apachehadoop&logoColor=white" alt="Apache Hadoop HDFS"></a>
+  <a href="https://openjdk.org/"><img src="https://img.shields.io/badge/Java-8%2B-red?logo=openjdk&logoColor=white" alt="Java"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/liamdev07/big-data-practicals"><img src="https://img.shields.io/badge/Open%20Source-Yes-brightgreen" alt="Open Source"></a>
+</p>
 
-[![Hadoop](https://img.shields.io/badge/Hadoop-HDFS-yellow?logo=apachehadoop&logoColor=white)](https://hadoop.apache.org/docs/stable/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html)
-[![Lab](https://img.shields.io/badge/Lab-01-blue)](#)
-[![Course](https://img.shields.io/badge/Course-03023401PE02-informational)](#)
+<h1 align="center">Practical 01 — HDFS Operations</h1>
 
-> Hands-on verification of **Hadoop Distributed File System (HDFS)** daemons, namespace operations, and data movement between the local filesystem and the cluster.
+<p align="center">
+  Start daemons, create a namespace, upload and inspect files, then copy, rename, and download.
+</p>
 
----
-
-## 1. Aim
-
-To start HDFS daemons on a local Hadoop installation, create a hierarchical namespace, upload and inspect files, and perform **copy**, **move/rename**, and **download** operations while recording expected versus actual outputs.
-
-**Learning outcomes**
-
-- Distinguish **NameNode** (metadata) from **DataNode** (block storage).
-- Use the `hdfs dfs` CLI for POSIX-like operations (`mkdir`, `put`, `ls`, `cat`, `cp`, `mv`, `get`).
-- Confirm cluster health with `jps` after `start-dfs`.
+<p align="center"><a href="../README.md">← Back to repository</a></p>
 
 ---
 
-## 2. Architecture — NameNode and DataNode
+## Aim
 
-HDFS is a **write-once, read-many** distributed filesystem. A file is split into **blocks** (default 128 MB in modern Hadoop). Clients talk to the NameNode for metadata and to DataNodes for block bytes.
+Start HDFS, create directories, upload a small text file, and verify **copy**, **move/rename**, and **get**.
 
+**Outcomes**
+
+- NameNode (metadata) vs DataNode (blocks)
+- `hdfs dfs` shell: `mkdir`, `put`, `ls`, `cat`, `cp`, `mv`, `get`
+- Health check with `jps` after `start-dfs`
+
+> [!NOTE]
+> This practical is **storage only**. Compute (MapReduce / YARN) is [Practical 02](../Practical-02-MapReduce-WordCount/README.md).
+
+---
+
+## Architecture
+
+HDFS is a **write-once, read-many** filesystem. Files are split into **blocks** (typically 128 MB). Clients contact the NameNode for metadata and DataNodes for bytes.
+
+```mermaid
+flowchart TB
+  Client["Client / hdfs dfs"]
+  NN["NameNode\nnamespace, block map\nFsImage + EditLog"]
+  DN1[DataNode]
+  DN2[DataNode]
+  DN3[DataNode]
+  Client -->|"metadata"| NN
+  NN -->|"heartbeats / block reports"| DN1
+  NN --> DN2
+  NN --> DN3
+  Client -->|"block I/O"| DN1
 ```
+
+```text
                     ┌─────────────────────────────┐
                     │         Client / CLI        │
-                    │   hdfs dfs -put / -get …    │
+                    │      hdfs dfs -put / -get   │
                     └─────────────┬───────────────┘
-                                  │ metadata (paths, blocks, replicas)
+                                  │ metadata
                     ┌─────────────▼───────────────┐
                     │          NameNode           │
-                    │  • namespace (inodes)       │
-                    │  • block → DataNode map     │
-                    │  • FsImage + EditLog        │
+                    │  namespace + block map      │
                     └─────────────┬───────────────┘
-                                  │ heartbeats / block reports
+                                  │ heartbeats
               ┌───────────────────┼───────────────────┐
               ▼                   ▼                   ▼
         ┌──────────┐        ┌──────────┐        ┌──────────┐
         │ DataNode │        │ DataNode │        │ DataNode │
-        │  blocks  │        │  blocks  │        │  blocks  │
         └──────────┘        └──────────┘        └──────────┘
 ```
 
 | Component | Role | Failure impact |
 |-----------|------|----------------|
-| **NameNode** | Single source of truth for the directory tree and block locations. Serves `mkdir`, `ls`, `mv`. Does **not** store file contents. | Cluster is unusable for namespace ops until NameNode is restored (or HA failover). |
-| **DataNode** | Stores and serves HDFS blocks. Sends heartbeats and block reports. | Lost replicas are re-replicated from remaining copies if replication factor > 1. |
-| **Secondary NameNode** (optional) | Periodically checkpoints FsImage + edits. **Not** a hot standby. | Checkpointing lags; NameNode recovery from edits takes longer. |
+| **NameNode** | Directory tree and block locations. Does not store file contents. | Namespace operations stop until restore or HA failover. |
+| **DataNode** | Stores blocks; heartbeats and block reports. | Lost replicas are rebuilt if replication factor &gt; 1. |
+| **Secondary NameNode** | Checkpoints FsImage + edits. Not a hot standby. | Recovery from a large edit log takes longer. |
 
-On this lab (Windows, single-node), `jps` typically shows **NameNode** + **DataNode** after `start-dfs.cmd`. Replication is often `1`, so DataNode loss is not masked by extra replicas.
+> [!TIP]
+> On a single-node lab, `jps` after `start-dfs` should show **NameNode** and **DataNode**. Replication is often `1`.
 
 ---
 
-## 3. Environment used in this lab
+## Paths used in this lab
 
-| Item | Value |
-|------|--------|
-| OS | Windows 10 / 11 (PowerShell) |
-| Hadoop home | `C:\hadoop` |
-| Project root | `C:\hadoop\big-data-practicals` |
-| HDFS path | `/lab1/input` |
+| Kind | Path |
+|------|------|
+| HDFS | `/lab1/input` |
 | Local input | `Practical-01-HDFS-Operations/data/input.txt` |
-| HDFS owner / group | `OJAS` / `supergroup` |
+| Local download | `Practical-01-HDFS-Operations/data/downloaded_input.txt` |
+
+HDFS owner/group in listings is whatever user started the cluster (often your OS user and `supergroup`).
 
 ---
 
-## 4. Step-by-step commands
+## Commands
 
-Run from `C:\hadoop\big-data-practicals`. Ensure `HADOOP_HOME` and `PATH` include Hadoop `bin` and `sbin`.
+Clone and work from the **repository root**.
 
-### 4.1 Start HDFS and create the namespace
+**PowerShell**
+
+```powershell
+git clone https://github.com/liamdev07/big-data-practicals.git
+Set-Location big-data-practicals
+```
+
+**Bash**
+
+```bash
+git clone https://github.com/liamdev07/big-data-practicals.git
+cd big-data-practicals
+```
+
+Ensure `HADOOP_HOME` and `PATH` include Hadoop `bin` and `sbin` ([root README](../README.md#environment)).
+
+### 1. Start HDFS and create the namespace
+
+**PowerShell**
 
 ```powershell
 jps
@@ -82,120 +121,191 @@ hdfs dfs -mkdir -p /lab1/input
 hdfs dfs -ls /lab1
 ```
 
-**Expected after second `jps`:** processes named `NameNode` and `DataNode` (plus `Jps`).
+**Bash**
 
-**Actual (this run):** `6080 NameNode`, `48792 DataNode`, `25448 Jps`.
-
-**Expected `ls`:** one directory `/lab1/input`.
-
-**Actual:**
-
-```text
-Found 1 items
-drwxr-xr-x   - OJAS supergroup          0 2026-08-21 10:54 /lab1/input
+```bash
+jps
+start-dfs.sh
+jps
+hdfs dfs -mkdir -p /lab1/input
+hdfs dfs -ls /lab1
 ```
 
-![HDFS daemons and mkdir](screenshots/01_hdfs_daemons_and_mkdir.png)
+> [!IMPORTANT]
+> The second `jps` must list `NameNode` and `DataNode` before you run any `hdfs dfs` command.
 
-*Figure 1 — `jps` before/after `start-dfs.cmd`, then `mkdir` and `ls`.*
+<details>
+<summary><b>Click to expand: example terminal log (daemons + mkdir)</b></summary>
 
-![Daemons, mkdir, and local file](screenshots/04_hdfs_daemons_mkdir_local_file.png)
+```text
+jps
+# Jps
 
-*Figure 2 — Same daemon start plus local `input.txt` creation (`Hello Hadoop`).*
+start-dfs.sh   # or start-dfs.cmd
 
-### 4.2 Prepare local data and upload (`put`), list (`ls`), print (`cat`)
+jps
+# NameNode
+# DataNode
+# Jps
+
+hdfs dfs -mkdir -p /lab1/input
+hdfs dfs -ls /lab1
+
+Found 1 items
+drwxr-xr-x   - <user> supergroup          0  YYYY-MM-DD HH:MM /lab1/input
+```
+
+</details>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/01_hdfs_daemons_and_mkdir.png" alt="HDFS daemons and mkdir" />
+      <br />
+      <sub><b>Figure 1.</b> <code>jps</code> before/after starting DFS, then <code>mkdir</code> and <code>ls</code>.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/04_hdfs_daemons_mkdir_local_file.png" alt="Daemons, mkdir, and local file" />
+      <br />
+      <sub><b>Figure 2.</b> Daemon start plus local <code>input.txt</code> (<code>Hello Hadoop</code>).</sub>
+    </td>
+  </tr>
+</table>
+
+### 2. Local file, then `put`, `ls`, `cat`
+
+Repo sample already contains `Hello Hadoop` in `data/input.txt`. Recreate it if needed.
+
+**PowerShell**
 
 ```powershell
-"Hello Hadoop" | Out-File -FilePath Practical-01-HDFS-Operations\data\input.txt -Encoding ascii
+Set-Content -Encoding ascii -Path Practical-01-HDFS-Operations\data\input.txt -Value "Hello Hadoop"
 Get-Content Practical-01-HDFS-Operations\data\input.txt
 
-hdfs dfs -put -f "C:/hadoop/big-data-practicals/Practical-01-HDFS-Operations/data/input.txt" /lab1/input/
+hdfs dfs -put -f Practical-01-HDFS-Operations/data/input.txt /lab1/input/
 hdfs dfs -ls /lab1/input
 hdfs dfs -cat /lab1/input/input.txt
 ```
 
-> On Windows, prefer **absolute** paths for `-put`. Relative paths can fail if Hadoop’s working directory is not the project folder.
+**Bash**
 
-**Expected `cat`:** `Hello Hadoop`
+```bash
+printf 'Hello Hadoop\n' > Practical-01-HDFS-Operations/data/input.txt
+cat Practical-01-HDFS-Operations/data/input.txt
 
-**Actual `ls`:** file size **14** bytes, path `/lab1/input/input.txt` (timestamp `2026-08-21 10:58`).
+hdfs dfs -put -f Practical-01-HDFS-Operations/data/input.txt /lab1/input/
+hdfs dfs -ls /lab1/input
+hdfs dfs -cat /lab1/input/input.txt
+```
 
-**Actual `cat`:** `Hello Hadoop`
+> [!TIP]
+> If `-put` cannot resolve a relative path, pass an absolute path to the same file. Hadoop’s working directory may differ from the shell’s.
 
-![put, ls, cat](screenshots/02_hdfs_put_ls_cat.png)
+<details>
+<summary><b>Click to expand: example terminal log (put / ls / cat)</b></summary>
 
-*Figure 3 — Upload with `-put -f`, verify with `-ls` and `-cat`.*
+```text
+hdfs dfs -put -f Practical-01-HDFS-Operations/data/input.txt /lab1/input/
+hdfs dfs -ls /lab1/input
 
-### 4.3 Copy, rename/move, and download (`get`)
+Found 1 items
+-rw-r--r--   1 <user> supergroup         14  YYYY-MM-DD HH:MM /lab1/input/input.txt
+
+hdfs dfs -cat /lab1/input/input.txt
+Hello Hadoop
+```
+
+</details>
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="screenshots/02_hdfs_put_ls_cat.png" alt="put, ls, and cat" />
+      <br />
+      <sub><b>Figure 3.</b> Upload with <code>-put -f</code>, then <code>-ls</code> and <code>-cat</code>.</sub>
+    </td>
+  </tr>
+</table>
+
+### 3. Copy, rename/move, download
+
+HDFS paths are identical on every OS.
+
+**PowerShell**
 
 ```powershell
 hdfs dfs -cp /lab1/input/input.txt /lab1/input/input_backup.txt
 hdfs dfs -mv /lab1/input/input_backup.txt /lab1/input/backup.txt
 hdfs dfs -ls /lab1/input
-hdfs dfs -get /lab1/input/input.txt "C:/hadoop/big-data-practicals/Practical-01-HDFS-Operations/data/downloaded_input.txt"
+hdfs dfs -get /lab1/input/input.txt Practical-01-HDFS-Operations/data/downloaded_input.txt
+```
+
+**Bash**
+
+```bash
+hdfs dfs -cp /lab1/input/input.txt /lab1/input/input_backup.txt
+hdfs dfs -mv /lab1/input/input_backup.txt /lab1/input/backup.txt
+hdfs dfs -ls /lab1/input
+hdfs dfs -get /lab1/input/input.txt Practical-01-HDFS-Operations/data/downloaded_input.txt
 ```
 
 | Operation | Semantics |
 |-----------|-----------|
-| `-cp` | Duplicate inode + blocks (new file in the same directory). |
-| `-mv` | Rename within the namespace (cheap metadata operation; no block recopy if same filesystem). |
-| `-get` | Copy bytes from HDFS to the local disk. |
+| `-cp` | New inode (and blocks) at the destination. |
+| `-mv` | Namespace rename when source and dest are the same HDFS cluster. |
+| `-get` | Copy bytes from HDFS to the local filesystem. |
 
-**Expected `ls` after `mv`:** `input.txt` and `backup.txt` (not `input_backup.txt`).
-
-**Actual:**
+<details>
+<summary><b>Click to expand: example terminal log (cp / mv / get)</b></summary>
 
 ```text
+hdfs dfs -cp /lab1/input/input.txt /lab1/input/input_backup.txt
+hdfs dfs -mv /lab1/input/input_backup.txt /lab1/input/backup.txt
+hdfs dfs -ls /lab1/input
+
 Found 2 items
--rw-r--r--   1 OJAS supergroup         14 2026-08-21 10:59 /lab1/input/backup.txt
--rw-r--r--   1 OJAS supergroup         14 2026-08-21 10:58 /lab1/input/input.txt
+-rw-r--r--   1 <user> supergroup         14  YYYY-MM-DD HH:MM /lab1/input/backup.txt
+-rw-r--r--   1 <user> supergroup         14  YYYY-MM-DD HH:MM /lab1/input/input.txt
+
+hdfs dfs -get /lab1/input/input.txt Practical-01-HDFS-Operations/data/downloaded_input.txt
 ```
 
-Local copy: `data/downloaded_input.txt` contains `Hello Hadoop`.
+Local `data/downloaded_input.txt` should match `Hello Hadoop`.
 
-![cp, mv, get](screenshots/03_hdfs_cp_mv_get.png)
+</details>
 
-*Figure 4 — Copy, rename, list, and download.*
-
-![Workspace view of the same operations](screenshots/05_hdfs_cp_mv_get_workspace.png)
-
-*Figure 5 — Same CLI sequence with explorer context.*
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/03_hdfs_cp_mv_get.png" alt="cp, mv, and get" />
+      <br />
+      <sub><b>Figure 4.</b> Copy, rename, list, and download.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/05_hdfs_cp_mv_get_workspace.png" alt="Workspace view of cp, mv, get" />
+      <br />
+      <sub><b>Figure 5.</b> Same sequence in an editor workspace.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 5. Expected vs actual outputs (summary)
+## Expected vs actual
 
-| Step | Expected | Actual (lab, 2026-08-21) |
-|------|----------|---------------------------|
-| `jps` before DFS | Only `Jps` | `22488 Jps` |
-| `jps` after `start-dfs` | NameNode + DataNode | PIDs `6080` / `48792` |
+| Step | Expected | Typical actual |
+|------|----------|----------------|
+| `jps` before DFS | `Jps` only | JVM list without Hadoop daemons |
+| `jps` after `start-dfs` | NameNode + DataNode | Those process names present |
 | `mkdir -p /lab1/input` | Path exists | Listed under `/lab1` |
-| Local `input.txt` | `Hello Hadoop` | `Hello Hadoop` |
-| `-put` | File in HDFS | 14 bytes, owner `OJAS` |
-| `-cat` | `Hello Hadoop` | `Hello Hadoop` |
-| `-cp` then `-mv` | `backup.txt` + `input.txt` | Both files, 14 bytes each |
-| `-get` | Local `downloaded_input.txt` | Content matches source |
+| Local `input.txt` | `Hello Hadoop` | Same |
+| `-put` / `-cat` | File in HDFS; `Hello Hadoop` | Same |
+| `-cp` then `-mv` | `backup.txt` + `input.txt` | Two files, equal size |
+| `-get` | `data/downloaded_input.txt` | Content matches source |
 
 ---
 
-## 6. Command cheat sheet
-
-| Command | Purpose |
-|---------|---------|
-| `jps` | List JVM processes (Hadoop daemons). |
-| `start-dfs.cmd` / `stop-dfs.cmd` | Start / stop NameNode + DataNode (Windows). |
-| `hdfs dfs -mkdir -p <path>` | Create directories, including parents. |
-| `hdfs dfs -ls [-R] <path>` | List files (recursive with `-R`). |
-| `hdfs dfs -put [-f] <local> <hdfs>` | Upload (`-f` overwrites). |
-| `hdfs dfs -cat <hdfs>` | Print file contents. |
-| `hdfs dfs -cp <src> <dst>` | Copy inside HDFS. |
-| `hdfs dfs -mv <src> <dst>` | Move or rename. |
-| `hdfs dfs -get <hdfs> <local>` | Download to local disk. |
-| `hdfs dfs -rm [-r] <path>` | Delete (use with care). |
-
----
-
-## 7. Folder layout (this practical)
+## Layout
 
 ```text
 Practical-01-HDFS-Operations/
@@ -214,71 +324,96 @@ Practical-01-HDFS-Operations/
 
 ---
 
-## 8. Viva voce — Q&A
+## Viva Q&A
 
-**Q1. What is HDFS and why not a local NTFS/ext4 filesystem for big data?**  
-HDFS is designed for large files, sequential reads, and commodity hardware. It stores data in blocks with replication, and metadata is centralized so thousands of machines can be addressed as one namespace.
+<details>
+<summary><b>Click to expand: viva solutions (20 questions)</b></summary>
 
-**Q2. Difference between NameNode and DataNode?**  
-NameNode holds the filesystem tree and block locations (metadata). DataNodes store actual block data and report health via heartbeats.
+**Q1. What is HDFS and why not a local POSIX/NTFS filesystem for big data?**  
+HDFS targets large files, sequential reads, and commodity hardware: blocks, replication, and a single namespace across many machines.
 
-**Q3. Does `hdfs dfs -mv` copy block bytes?**  
-Usually no, when source and destination are on the same HDFS cluster: it is a metadata rename. Cross-filesystem moves may copy then delete.
+**Q2. NameNode vs DataNode?**  
+NameNode: tree and block locations. DataNodes: block bytes and heartbeats.
 
-**Q4. What does `hdfs dfs -put` do internally?**  
-The client splits the file into blocks, asks the NameNode for DataNode pipelines, and streams bytes to DataNodes. The NameNode then records the new inode and block IDs.
+**Q3. Does `-mv` copy block bytes?**  
+Usually no on the same cluster (metadata rename). Cross-filesystem moves may copy then delete.
 
-**Q5. Why is `-mkdir -p` used?**  
-`-p` creates missing parent directories (`/lab1` then `/lab1/input`) and does not fail if they already exist.
+**Q4. What does `-put` do?**  
+The client splits the file, asks the NameNode for DataNode pipelines, streams blocks, then the NameNode records the inode.
 
-**Q6. What is a block report?**  
-A DataNode periodically tells the NameNode which block IDs it holds so the NameNode can rebuild the block map after restart.
+**Q5. Why `-mkdir -p`?**  
+Creates missing parents and is idempotent if the path already exists.
 
-**Q7. What is replication factor?**  
-How many copies of each block exist. Lab clusters often use `1`; production typically uses `3`.
+**Q6. Block report?**  
+A DataNode lists the block IDs it stores so the NameNode can rebuild the block map.
 
-**Q8. What happens if the NameNode process dies?**  
-New namespace operations fail. Existing DataNodes still hold bytes, but clients cannot resolve paths until the NameNode is back (or HA takes over).
+**Q7. Replication factor?**  
+Copies per block. Labs often use `1`; production commonly uses `3`.
 
-**Q9. `ls` shows size 0 for directories. Why?**  
-Directories are metadata-only; size 0 does not mean “empty of children.” Use `ls` on the directory to see files.
+**Q8. NameNode process dies?**  
+New namespace ops fail. Bytes remain on DataNodes until the NameNode (or HA) returns.
 
-**Q10. Difference between `-put` and `-copyFromLocal`?**  
-On current Hadoop they are aliases. Historically `-copyFromLocal` refused CRC sources; today both upload local files.
+**Q9. Why is directory size 0 in `ls`?**  
+Directories are metadata. List the directory to see children.
 
-**Q11. Difference between `-get` and `-copyToLocal`?**  
-Also aliases: both download HDFS files to the local filesystem.
+**Q10. `-put` vs `-copyFromLocal`?**  
+Aliases on current Hadoop.
 
-**Q12. Why did a relative `-put` fail on Windows?**  
-The Hadoop client may resolve relative paths against a different working directory than PowerShell’s. Absolute paths (`C:/...`) avoid that.
+**Q11. `-get` vs `-copyToLocal`?**  
+Aliases.
 
-**Q13. What does `supergroup` mean in `ls` output?**  
-HDFS group of the file. The first superuser is typically the OS user who formatted/started HDFS (`OJAS` here).
+**Q12. Relative `-put` failed?**  
+The Hadoop client may not share the shell working directory. Use a path the client can resolve.
 
-**Q14. What is `FsImage` vs `EditLog`?**  
-`FsImage` is a checkpoint of the namespace. `EditLog` is a write-ahead log of mutations. Together they reconstruct NameNode state.
+**Q13. What is `supergroup`?**  
+The HDFS group on the file; the formatting/start user is typically the first superuser.
 
-**Q15. Can you edit a file in the middle of an HDFS file like on NTFS?**  
-Classic HDFS is append-oriented (and originally write-once). Random in-place updates of arbitrary offsets are not the HDFS model.
+**Q14. FsImage vs EditLog?**  
+Checkpoint of the namespace vs write-ahead log of mutations.
 
-**Q16. What is a heartbeat?**  
-A periodic DataNode → NameNode RPC. Missing heartbeats mark the DataNode dead; the NameNode schedules re-replication.
+**Q15. Random in-place edits like a local disk?**  
+Classic HDFS is append-oriented / write-once, not arbitrary mid-file updates.
 
-**Q17. How do you confirm HDFS is running without `jps`?**  
-`hdfs dfsadmin -report` (if configured) or browse the NameNode web UI (often port `9870` on Hadoop 3).
+**Q16. Heartbeat?**  
+Periodic DataNode → NameNode RPC. Missed heartbeats mark the node dead; re-replication follows.
 
-**Q18. Why keep `downloaded_input.txt` in `data/`?**  
-It is evidence that `-get` reconstructed the same 14-byte payload locally.
+**Q17. Confirm HDFS without `jps`?**  
+`hdfs dfsadmin -report` or the NameNode web UI (often port `9870` on Hadoop 3).
 
-**Q19. Safe way to stop the cluster?**  
-`stop-dfs.cmd` (Windows) or `stop-dfs.sh` (Linux). Killing JVMs with Task Manager can leave NameNode in an unclean shutdown.
+**Q18. Why keep `downloaded_input.txt`?**  
+Proof that `-get` reconstructed the same payload locally.
 
-**Q20. How is this practical different from Practical 02?**  
-This lab is **storage and namespace**. Practical 02 uses HDFS as input/output for a **MapReduce** computation (YARN + mappers/reducers).
+**Q19. How to stop safely?**  
+`stop-dfs.sh` or `stop-dfs.cmd`. Killing JVMs can leave an unclean NameNode shutdown.
+
+**Q20. How does this differ from Practical 02?**  
+This lab is **storage**. Practical 02 is **compute** (MapReduce on YARN) using HDFS for I/O.
+
+</details>
 
 ---
 
-## 9. References
+## References
 
 - [HDFS Architecture](https://hadoop.apache.org/docs/stable/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html)
 - [FileSystem Shell](https://hadoop.apache.org/docs/stable/hadoop-project-dist/hadoop-common/FileSystemShell.html)
+
+---
+
+## Quick reference cheatsheet
+
+| Task | PowerShell | Bash |
+|------|------------|------|
+| Start HDFS | `start-dfs.cmd` | `start-dfs.sh` |
+| Stop HDFS | `stop-dfs.cmd` | `stop-dfs.sh` |
+| List JVMs | `jps` | `jps` |
+| Create dirs | `hdfs dfs -mkdir -p /lab1/input` | same |
+| List | `hdfs dfs -ls /lab1` | same |
+| Upload | `hdfs dfs -put -f <local> /lab1/input/` | same |
+| Print | `hdfs dfs -cat /lab1/input/input.txt` | same |
+| Copy | `hdfs dfs -cp /lab1/input/input.txt /lab1/input/input_backup.txt` | same |
+| Rename | `hdfs dfs -mv /lab1/input/input_backup.txt /lab1/input/backup.txt` | same |
+| Download | `hdfs dfs -get /lab1/input/input.txt Practical-01-HDFS-Operations/data/downloaded_input.txt` | same |
+| Delete | `hdfs dfs -rm -r /lab1` | same |
+| Write local sample | `Set-Content -Encoding ascii ... "Hello Hadoop"` | `printf 'Hello Hadoop\n' > .../input.txt` |
+| Web UI (Hadoop 3) | NameNode often `http://localhost:9870` | same |
