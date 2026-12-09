@@ -1,0 +1,10 @@
+@echo off
+setlocal
+set "COLAB_URL=https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-07-Spark-MLlib/notebooks/Practical_7_BDFDS.ipynb"
+echo ============================================================
+echo   Practical 07 - Apache Spark MLlib Pipeline (Colab)
+echo ============================================================
+echo Opening Google Colab in your default browser:
+echo   %COLAB_URL%
+start "" "%COLAB_URL%"
+exit /b 0

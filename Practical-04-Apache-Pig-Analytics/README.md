@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://pig.apache.org/docs/r0.17.0/"><img src="https://img.shields.io/badge/Apache%20Pig-0.17.0-pink?logo=apache&logoColor=white" alt="Apache Pig 0.17.0"></a>
   <a href="https://openjdk.org/projects/jdk8/"><img src="https://img.shields.io/badge/Java-8-red?logo=openjdk&logoColor=white" alt="Java 8"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-04-Apache-Pig-Analytics/notebooks/Practical_4_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-04-Apache-Pig-Analytics/notebooks/Practical_4_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -70,7 +70,9 @@ Both scripts start with `SET default_parallel 1;` (a single `part-r-00000`) and 
 > [!IMPORTANT]
 > Run this notebook on **Google Colab (Linux)**. It uses `apt-get`, Pig's bash launcher (`bin/pig`) and `/content` paths. Pig 0.17.0 also needs **Java 8**, which the notebook installs.
 
-1. Open the notebook with the **Open in Colab** badge above, or upload [`notebooks/Practical_4_BDFDS.ipynb`](notebooks/Practical_4_BDFDS.ipynb).
+**1-Click Windows Explorer Launch:** Double-click [OPEN_PRACTICAL_4_COLAB.bat](OPEN_PRACTICAL_4_COLAB.bat) inside `Practical-04-Apache-Pig-Analytics/` to open the notebook directly in Google Colab.
+
+1. Open the notebook with the **Open in Colab** badge above (or [OPEN_PRACTICAL_4_COLAB.bat](OPEN_PRACTICAL_4_COLAB.bat)), or upload [`notebooks/Practical_4_BDFDS.ipynb`](notebooks/Practical_4_BDFDS.ipynb).
 2. **Runtime → Run all**. Every cell can be re-run.
 3. Check that section 6 prints `RESULT: 9/9 checks passed.`
 
@@ -95,6 +97,24 @@ Both scripts start with `SET default_parallel 1;` (a single `part-r-00000`) and 
 | A `run_pig` cell fails | It prints the last 25 log lines; the full log is in `/content/preprocess.log` or `/content/analytics.log`. |
 
 </details>
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Operator / Command / Flag | What It Does Internally |
+|---|---|
+| `SET default_parallel 1;` | Forces 1 reducer so Pig writes a single consolidated `part-r-00000` output file instead of multiple shards. |
+| `rmf clean_output;` / `rmf analytics_output;` | Deletes any existing output directory without failing if absent, keeping `STORE` idempotent on re-runs. |
+| `LOAD '...' USING PigStorage(',') AS (...)` | Reads comma-delimited records into a relation; `preprocess.pig` loads fields as `chararray` so bad values are caught before `(int)` casting. |
+| `FOREACH ... GENERATE TRIM(...), UPPER(...)` | Applies row-wise projection and string normalization (`TRIM` strips whitespace, `UPPER` standardizes department names). |
+| `FILTER ... BY ... MATCHES '[0-9]+'` | Drops header, blank, or non-numeric rows before casting `roll_no` and `marks` to `(int)` and enforcing `0 <= marks <= 100`. |
+| `DISTINCT` | Eliminates exact duplicate tuples across all columns. |
+| `GROUP clean_data BY dept` | Groups records by department into `(group, {bag_of_tuples})` for bag-level aggregation. |
+| `COUNT(clean_data)`, `AVG(...)`, `ROUND_TO(..., 2)`, `MIN`, `MAX` | Computes per-department student count and marks summary over each department's bag. |
+| `ORDER dept_stats BY avg_marks DESC, department ASC` | Sorts final department rows by highest average marks, breaking ties alphabetically. |
+| `STORE ... INTO '...' USING PigStorage(',')` | Materializes the final relation as CSV `part-r-00000` + `_SUCCESS` under the target directory. |
+| `pig -x local -f <script.pig>` | Runs Pig in single-JVM local mode on the local filesystem (no HDFS/YARN cluster required). |
 
 ---
 

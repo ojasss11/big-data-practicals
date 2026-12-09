@@ -1,0 +1,18 @@
+@echo off
+setlocal
+echo ============================================================
+echo   Practical 02 - MapReduce WordCount (1-Click Runner)
+echo ============================================================
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\run_wordcount_lab.ps1"
+set "EXIT_CODE=%ERRORLEVEL%"
+if "%EXIT_CODE%"=="0" (
+    echo.
+    echo Practical 02 completed successfully ^(12/12 checks passed^).
+) else (
+    echo.
+    echo Practical 02 finished with errors ^(exit code %EXIT_CODE%^).
+)
+echo.
+pause
+exit /b %EXIT_CODE%
+

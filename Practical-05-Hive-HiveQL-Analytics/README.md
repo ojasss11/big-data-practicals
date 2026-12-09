@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://cwiki.apache.org/confluence/display/Hive/LanguageManual"><img src="https://img.shields.io/badge/HiveQL-Analytics-yellow?logo=apachehive&logoColor=black" alt="HiveQL"></a>
   <a href="https://duckdb.org/docs/"><img src="https://img.shields.io/badge/DuckDB-SQL%20engine-fff000?logo=duckdb&logoColor=black" alt="DuckDB"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-05-Hive-HiveQL-Analytics/notebooks/Practical_5_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-05-Hive-HiveQL-Analytics/notebooks/Practical_5_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -99,6 +99,10 @@ employees_by_department/
 2. **Runtime → Run all**.
 3. Check that section 11 prints `RESULT: 13/13 checks passed.`
 
+### 1-Click Windows Explorer Run
+
+Double-click [RUN_PRACTICAL_5.bat](RUN_PRACTICAL_5.bat) inside `Practical-05-Hive-HiveQL-Analytics/` to execute `notebooks\Practical_5_BDFDS.ipynb` via `jupyter nbconvert --to notebook --execute --inplace` and keep the window open (`pause`).
+
 ### Local Jupyter
 
 ```powershell
@@ -137,6 +141,23 @@ It creates `hiveql_practical.duckdb` and `employees_by_department/` there. Both 
 | 10. Summary | Rows, departments, cities, per-department averages |
 | 11. Verification | 13 dynamic checks |
 | 12. Cleanup | Close the connection |
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| SQL / Python Construct | What It Does Internally |
+|---|---|
+| `CREATE OR REPLACE TABLE employees AS SELECT * FROM df` | Registers the 5,000-row pandas DataFrame as a materialized DuckDB table (standing in for a Hive managed table). |
+| `SELECT ... WHERE department = 'CSE' AND salary > 100000` | Row-level projection and filtering (`WHERE` executes before any grouping/aggregation). |
+| `GROUP BY department` + `COUNT`, `MIN`, `MAX`, `ROUND(AVG(salary), 2)` | Partitions rows by department and computes partial + final aggregates (map-side combine + reduce in Hive). |
+| `HAVING AVG(salary) > 80000` | Filters **groups** after `GROUP BY` (unlike `WHERE`, which filters individual rows before grouping). |
+| `CASE WHEN salary < 60000 THEN 'Low' ... END` | Evaluates conditional row-by-row salary band classification (`Low` / `Medium` / `High`). |
+| `employees e JOIN department_managers m ON e.department = m.department` | Equi-join between fact table (`employees`) and 6-row dimension table (`department_managers`, ideal for a Hive map-side join). |
+| `WITH dept_avg AS (...) SELECT ... JOIN dept_avg` | Common Table Expression (CTE) computing per-department averages once, then joining back to find above-average earners. |
+| `ORDER BY salary DESC LIMIT 10` | Global Top-N sort (single reducer in Hive when `LIMIT` is applied). |
+| `COPY employees TO '...' (FORMAT PARQUET, PARTITION_BY (department))` | Writes Hive-style `department=<value>/data_0.parquet` directories, stripping the partition column from inside each Parquet file. |
+| `read_parquet('.../department=*/*.parquet', hive_partitioning = true)` | Reads partitioned Parquet files and reconstructs `department` from directory names; `WHERE department = 'AI'` prunes all other folders. |
 
 ---
 

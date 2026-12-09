@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://www.mongodb.com/docs/"><img src="https://img.shields.io/badge/MongoDB-8.0-47A248?logo=mongodb&logoColor=white" alt="MongoDB"></a>
   <a href="https://hbase.apache.org/"><img src="https://img.shields.io/badge/Apache%20HBase-2.5.11-D22128?logo=apache&logoColor=white" alt="Apache HBase"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-06-NoSQL-MongoDB-HBase/notebooks/Practical_6_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-06-NoSQL-MongoDB-HBase/notebooks/Practical_6_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -49,7 +49,9 @@ Replica Sets + Sharding (mongos)             HMaster + RegionServers + ZooKeeper
 
 ### Google Colab (Recommended)
 
-1. Open the notebook using the **Open in Colab** badge above.
+**1-Click Windows Explorer Launch:** Double-click [OPEN_PRACTICAL_6_COLAB.bat](OPEN_PRACTICAL_6_COLAB.bat) inside `Practical-06-NoSQL-MongoDB-HBase/` to open the notebook directly in Google Colab.
+
+1. Open the notebook using the **Open in Colab** badge above (or [OPEN_PRACTICAL_6_COLAB.bat](OPEN_PRACTICAL_6_COLAB.bat)).
 2. Run **Runtime → Run all** (Ubuntu container installs MongoDB 8.0, `pymongo`, OpenJDK 11, and HBase 2.5.11 in `/content`).
 3. Confirm the final cell prints `RESULT: 9/9 checks passed.` and `Practical completed successfully.`
 
@@ -64,6 +66,24 @@ jupyter notebook Practical-06-NoSQL-MongoDB-HBase/notebooks/Practical_6_BDFDS.ip
 ```
 
 Then select **Run → Run All Cells**. Every CRUD cell is idempotent and safe to re-run.
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Operation / Command | What It Does Internally |
+|---|---|
+| `MongoClient("mongodb://127.0.0.1:27017/")` + `ping` | Opens a connection pool to `mongod` and verifies WiredTiger server readiness. |
+| `students.create_index("student_id", unique=True)` | Builds a unique B-tree index on `student_id` to prevent duplicate student records. |
+| `insert_one(...)` / `insert_many(...)` | Inserts BSON documents into `college_db.students` and returns acknowledged `_id`s. |
+| `find({}, {"_id": 0})` / `find_one(...)` | Queries documents with projection (`_id: 0` hides ObjectId) and `$gte` range filter. |
+| `update_one(..., {"$set": ...})` | Atomically updates matching fields in-place (`$set` is naturally idempotent). |
+| `update_many(..., {"$inc": {"marks": 1}})` | Increments `marks` by `+1` across all matching `semester: 5` documents. |
+| `delete_one(...)` / `delete_many(...)` | Removes documents matching exact key or `$lt` filter criteria. |
+| `create 'students_hbase', 'info'` | Creates HBase table with column family `info` (physical storage unit in HFiles). |
+| `put 'students_hbase', row, 'info:col', val` | Upserts a cell version keyed by `(RowKey, CF:Qualifier, Timestamp)`. |
+| `get` / `scan` | `get` performs a point lookup by RowKey; `scan` streams sorted rows in lexicographical order. |
+| `delete` / `deleteall` | `delete` tombstones one `CF:Qualifier` cell; `deleteall` tombstones the entire row. |
 
 ---
 

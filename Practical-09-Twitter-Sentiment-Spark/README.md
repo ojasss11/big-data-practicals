@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://spark.apache.org/docs/latest/ml-features.html"><img src="https://img.shields.io/badge/Apache%20Spark-NLP%20%26%20MLlib-E25A1C?logo=apachespark&logoColor=white" alt="Spark MLlib"></a>
   <a href="https://spark.apache.org/docs/latest/api/python/"><img src="https://img.shields.io/badge/PySpark-Pipeline-3776AB?logo=python&logoColor=white" alt="PySpark"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-09-Twitter-Sentiment-Spark/notebooks/Practical_9_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-09-Twitter-Sentiment-Spark/notebooks/Practical_9_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -55,7 +55,9 @@ PySpark Pipeline (5 stages)
 
 ### Google Colab
 
-1. Open the notebook via the **Open in Colab** badge above.
+**1-Click Windows Explorer Launch:** Double-click [OPEN_PRACTICAL_9_COLAB.bat](OPEN_PRACTICAL_9_COLAB.bat) inside `Practical-09-Twitter-Sentiment-Spark/` to open the notebook directly in Google Colab.
+
+1. Open the notebook via the **Open in Colab** badge above (or [OPEN_PRACTICAL_9_COLAB.bat](OPEN_PRACTICAL_9_COLAB.bat)).
 2. Run **Runtime → Run all**.
 3. Verify the final cell prints `RESULT: 8/8 checks passed.` and `SparkSession stopped. Practical completed successfully.`
 
@@ -72,6 +74,22 @@ jupyter notebook Practical-09-Twitter-Sentiment-Spark/notebooks/Practical_9_BDFD
 > PySpark requires **Java 11 or 17** (`JAVA_HOME` set and `java` on `PATH`) when running locally.
 
 Then select **Run → Run All Cells**.
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Stage / API | What It Does Internally |
+|---|---|
+| `SparkSession.builder.master("local[*]").getOrCreate()` | Starts a local Spark driver using all CPU cores with `spark.sql.shuffle.partitions=4`. |
+| `spark.createDataFrame(tweets, ["tweet_id", "tweet", "label"])` | Loads 36 balanced tweets (`12` Negative `0.0`, `12` Neutral `1.0`, `12` Positive `2.0`) and enforces `IntegerType`/`StringType`/`DoubleType` schema. |
+| `F.regexp_replace(F.lower(F.col("tweet")), ...)` | Normalizes tweet text in Spark SQL/Catalyst (lowercases and strips URLs, `@mentions`, `#hashtags`, punctuation, extra spaces). |
+| `df_clean.randomSplit([0.75, 0.25], seed=42)` | Deterministically splits cleaned tweets into cached training and test DataFrames. |
+| `RegexTokenizer` → `StopWordsRemover` | Splits `clean_tweet` on `\s+` into `tokens`, then removes common English stop-words (`filtered_tokens`). |
+| `HashingTF(numFeatures=256)` → `IDF(minDocFreq=1)` | Converts token lists into 256-dim term-frequency vectors, then scales by inverse document frequency (fit on `train_df` only). |
+| `LogisticRegression(maxIter=30, regParam=0.05)` | Trains a multinomial classifier over TF-IDF features to predict `0.0` (Negative), `1.0` (Neutral), or `2.0` (Positive). |
+| `MulticlassClassificationEvaluator` | Evaluates test-set `accuracy`, `f1`, `weightedPrecision`, and `weightedRecall`, plus inference on 3 unseen tweets. |
+| `spark.stop()` | Releases cached DataFrames and shuts down the Spark JVM (`_jsc is None`). |
 
 ---
 

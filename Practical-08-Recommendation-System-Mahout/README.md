@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://mahout.apache.org/"><img src="https://img.shields.io/badge/Apache%20Mahout-CF%20Pattern-C21325?logo=apache&logoColor=white" alt="Apache Mahout"></a>
   <a href="https://scikit-learn.org/"><img src="https://img.shields.io/badge/scikit--learn-Cosine%20Similarity-F7931E?logo=scikitlearn&logoColor=white" alt="scikit-learn"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-08-Recommendation-System-Mahout/notebooks/Practical_8_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-08-Recommendation-System-Mahout/notebooks/Practical_8_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -56,6 +56,10 @@ Top-N Ranked Recommendations (unseen items only, sorted descending)
 2. Run **Runtime → Run all**.
 3. Confirm the final cell prints `RESULT: 8/8 checks passed.` and `Practical completed successfully.`
 
+### 1-Click Windows Explorer Run
+
+Double-click [RUN_PRACTICAL_8.bat](RUN_PRACTICAL_8.bat) inside `Practical-08-Recommendation-System-Mahout/` to execute `notebooks\Practical_8_BDFDS.ipynb` via `jupyter nbconvert --to notebook --execute --inplace` and keep the window open (`pause`).
+
 ### Local Jupyter
 
 ```powershell
@@ -66,6 +70,19 @@ jupyter notebook Practical-08-Recommendation-System-Mahout/notebooks/Practical_8
 ```
 
 Then select **Run → Run All Cells**. Every cell is deterministic and idempotent.
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Step / Function | What It Does Internally |
+|---|---|
+| `ratings = pd.DataFrame(..., columns=["user", "item", "rating"])` | Creates 14 explicit `(user, item, rating)` interactions across `U1`–`U5` and `Movie_A`–`Movie_D` (equivalent to Mahout's `FileDataModel`). |
+| `ratings.pivot_table(index="user", columns="item", values="rating", fill_value=0.0)` | Builds a sorted `5 x 4` user-item rating matrix where `0.0` marks unseen items. |
+| `cosine_similarity(user_item.T)` | Computes pairwise angular similarity between item vectors, producing a symmetric `4 x 4` matrix with `1.0` on the diagonal. |
+| `weighted_sum += similarity * rating` & `similarity_sum += abs(similarity)` | Predicts preference for each unseen candidate item as the similarity-weighted average of the user's seen ratings. |
+| `sorted(scores.items(), key=lambda pair: pair[1], reverse=True)[:top_n]` | Ranks unseen items in descending order of predicted preference score and returns the Top-N recommendations. |
+| Final Verification (`8/8`) | Dynamically asserts rating count/bounds, matrix shape, similarity symmetry/unit diagonal, unseen-only Top-N items, and valid `[1.0, 5.0]` scores. |
 
 ---
 

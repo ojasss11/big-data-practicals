@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://spark.apache.org/docs/latest/ml-pipeline.html"><img src="https://img.shields.io/badge/Apache%20Spark-MLlib-E25A1C?logo=apachespark&logoColor=white" alt="Spark MLlib"></a>
   <a href="https://spark.apache.org/docs/latest/api/python/"><img src="https://img.shields.io/badge/PySpark-DataFrame%20API-3776AB?logo=python&logoColor=white" alt="PySpark"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-07-Spark-MLlib/notebooks/Practical_7_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-07-Spark-MLlib/notebooks/Practical_7_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -54,7 +54,9 @@ Pipeline (3 stages)
 
 ### Google Colab
 
-1. Open the notebook via the **Open in Colab** badge above.
+**1-Click Windows Explorer Launch:** Double-click [OPEN_PRACTICAL_7_COLAB.bat](OPEN_PRACTICAL_7_COLAB.bat) inside `Practical-07-Spark-MLlib/` to open the notebook directly in Google Colab.
+
+1. Open the notebook via the **Open in Colab** badge above (or [OPEN_PRACTICAL_7_COLAB.bat](OPEN_PRACTICAL_7_COLAB.bat)).
 2. Run **Runtime → Run all**.
 3. Verify the final cell prints `RESULT: 9/9 checks passed.` and `SparkSession stopped. Practical completed successfully.`
 
@@ -71,6 +73,22 @@ jupyter notebook Practical-07-Spark-MLlib/notebooks/Practical_7_BDFDS.ipynb
 > PySpark requires **Java 11 or 17** (`JAVA_HOME` set and `java` on `PATH`) when running locally.
 
 Then select **Run → Run All Cells**.
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Stage / API | What It Does Internally |
+|---|---|
+| `SparkSession.builder.master("local[*]").getOrCreate()` | Starts a local Spark driver using all CPU cores and sets `spark.sql.shuffle.partitions=4`. |
+| `spark.createDataFrame(pdf).withColumn("label", ...cast(DoubleType()))` | Converts the 569x30 Breast Cancer dataset into a distributed Spark DataFrame with a `DoubleType` target label. |
+| `df.randomSplit([0.75, 0.25], seed=42)` | Splits data deterministically into train/test DataFrames and caches both in memory. |
+| `VectorAssembler(inputCols=feature_cols, outputCol="raw_features")` | Packs all 30 numeric columns into a single `VectorUDT` column required by Spark MLlib estimators. |
+| `StandardScaler(inputCol="raw_features", outputCol="features", withMean=True, withStd=True)` | Learns mean and std on `train_df` only during `fit()`, preventing train-test data leakage. |
+| `RandomForestClassifier(numTrees=100, maxDepth=6, seed=42)` | Trains 100 decision trees in parallel and outputs `rawPrediction`, `probability`, and `prediction`. |
+| `Pipeline(stages=[assembler, scaler, rf]).fit(train_df)` | Executes all preprocessing and training stages in sequence and returns a reusable `PipelineModel`. |
+| `BinaryClassificationEvaluator` & `MulticlassClassificationEvaluator` | Computes `AUC-ROC`, `Accuracy`, `Weighted Precision`, `Weighted Recall`, and `F1` on `test_df`. |
+| `spark.stop()` | Shuts down the Spark driver/executors and releases JVM memory (`_jsc is None`). |
 
 ---
 

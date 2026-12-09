@@ -42,6 +42,11 @@ function Write-Step([string]$Title) {
     Write-Host "=== $Title ===" -ForegroundColor Cyan
 }
 
+function Write-Explain([string]$Message) {
+    # Live viva-friendly explanation of HDFS, compilation, Windows runner, and MapReduce output.
+    Write-Host "[EXPLAIN] $Message" -ForegroundColor DarkCyan
+}
+
 function Add-Result([string]$Step, [bool]$Passed, [string]$Detail = '') {
     $Results.Add([pscustomobject]@{
         Step   = $Step
@@ -129,11 +134,13 @@ Add-Result 'Local input.txt has tokens' ($expected.Count -gt 0) "($expectedText)
 
 # --- 1. HDFS readiness --------------------------------------------------------
 Write-Step '1. HDFS daemons (jps) and safe mode'
+Write-Explain 'jps checks local JVMs for NameNode (HDFS metadata) and DataNode (block storage) before staging MapReduce input.'
 $daemons = Get-HdfsDaemons
 $daemons.Lines | ForEach-Object { Write-Host "  $_" }
 
 if (-not ($daemons.NameNode -and $daemons.DataNode)) {
     Write-Host 'NameNode/DataNode not running - starting start-dfs.cmd ...' -ForegroundColor Yellow
+    Write-Explain 'start-dfs.cmd launches NameNode and DataNode; MapReduce reads input and writes output through HDFS.'
     # Own console window: start-dfs.cmd's `start` children die when the caller has no console.
     Start-Process -FilePath (Get-Command start-dfs.cmd).Source -WindowStyle Minimized
     $deadline = (Get-Date).AddSeconds($StartupTimeoutSec)
@@ -153,6 +160,7 @@ if (-not $daemonsUp) {
 
 # jps lists NameNode before its RPC port is up, and it rejects writes until safe mode is OFF.
 Write-Host 'Waiting for NameNode RPC and safe mode OFF ...' -ForegroundColor Yellow
+Write-Explain 'dfsadmin -safemode get confirms NameNode exited read-only safe mode and can accept input/output writes.'
 $ready = Wait-HdfsReady $StartupTimeoutSec
 Add-Result 'NameNode ready (safe mode OFF)' $ready
 if (-not $ready) {
@@ -162,6 +170,8 @@ if (-not $ready) {
 
 # --- 2. Compile + package -----------------------------------------------------
 Write-Step '2. Compile and package WordCount.jar'
+# `hadoop classpath` resolves all Hadoop common + mapreduce + dependency JARs needed by javac.
+Write-Explain 'hadoop classpath supplies Hadoop common/mapreduce JARs so javac can compile Mapper, Reducer, and Driver.'
 $hadoopCp = (& hadoop classpath 2>$null | Select-Object -Last 1)
 Add-Result 'hadoop classpath' ([bool]$hadoopCp) "($(@($hadoopCp -split ';').Count) entries)"
 
@@ -170,10 +180,14 @@ Remove-Item -LiteralPath $ClassesDir -Recurse -Force -ErrorAction SilentlyContin
 Remove-Item -LiteralPath $JarFile -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $ClassesDir -Force | Out-Null
 
+# javac compiles WordCount.java into WordCount.class, WordCount$TokenizerMapper.class, WordCount$IntSumReducer.class.
+Write-Explain 'javac compiles WordCount.java into 3 bytecode classes (Driver, TokenizerMapper, IntSumReducer).'
 $r = Invoke-Native 'javac' @('-classpath', $hadoopCp, '-d', $ClassesDir, $SourceFile)
 $missing = $ExpectedClasses | Where-Object { -not (Test-Path -LiteralPath (Join-Path $ClassesDir $_)) }
 Add-Result 'javac WordCount.java' (($r.ExitCode -eq 0) -and -not $missing) $(if ($missing) { "(missing: $($missing -join ', '))" } else { '' })
 
+# jar cf packages compiled .class files into WordCount.jar (the job archive distributed/loaded by Hadoop).
+Write-Explain 'jar cf packages the compiled .class files into WordCount.jar for Hadoop execution.'
 $r = Invoke-Native 'jar' @('cf', $JarFile, '-C', $ClassesDir, '.')
 $jarEntries = if (Test-Path $JarFile) { @(& jar tf $JarFile) } else { @() }
 $jarMissing = $ExpectedClasses | Where-Object { $jarEntries -notcontains $_ }
@@ -181,6 +195,7 @@ Add-Result 'jar cf WordCount.jar' (($r.ExitCode -eq 0) -and -not $jarMissing) "(
 
 # --- 3. Stage input + clear output -------------------------------------------
 Write-Step '3. Upload input and remove old output'
+Write-Explain 'hdfs dfs -mkdir -p / -put -f stage input.txt in HDFS (/lab2/input) as DataNode blocks.'
 $r = Invoke-Hdfs @('dfs', '-mkdir', '-p', $HdfsInputDir)
 Add-Result "mkdir -p $HdfsInputDir" $r.Success
 
@@ -188,6 +203,7 @@ $r = Invoke-Hdfs @('dfs', '-put', '-f', $LocalInput, "$HdfsInputDir/")
 Add-Result 'put -f input.txt' $r.Success
 
 # FileOutputFormat refuses to write into an existing directory.
+Write-Explain 'hdfs dfs -rm -r -f -skipTrash clears /lab2/output because MapReduce FileOutputFormat fails if output exists.'
 Invoke-Hdfs @('dfs', '-rm', '-r', '-f', '-skipTrash', $HdfsOutputDir) | Out-Null
 $r = Invoke-Hdfs @('dfs', '-ls', $HdfsOutputDir)
 Add-Result "old $HdfsOutputDir removed" ([bool]($r.Output -match 'No such file or directory'))
@@ -196,6 +212,7 @@ Add-Result "old $HdfsOutputDir removed" ([bool]($r.Output -match 'No such file o
 Write-Step '4. Run WordCount (mapreduce.framework.name=local)'
 # WordCount.main does not use ToolRunner, so a `-D` argument would be read as the input path.
 # Instead, run against a copy of the Hadoop conf dir whose mapred-site.xml forces the local runner.
+Write-Explain 'Windows fix: temp HADOOP_CONF_DIR sets mapreduce.framework.name=local (runs Map+Shuffle+Reduce in-JVM without YARN).'
 $hadoopHome = if ($env:HADOOP_HOME) { $env:HADOOP_HOME } else { Split-Path -Parent (Split-Path -Parent (Get-Command hadoop).Source) }
 $srcConfDir = if ($env:HADOOP_CONF_DIR) { $env:HADOOP_CONF_DIR } else { Join-Path $hadoopHome 'etc\hadoop' }
 Remove-Item -LiteralPath $LocalConfDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -212,6 +229,7 @@ Set-Content -Path (Join-Path $LocalConfDir 'mapred-site.xml') -Encoding ASCII -V
 
 # `hadoop jar` is avoided on purpose: Hadoop 3.4.0's RunJar requests POSIX permissions for its unpack
 # temp dir, which NTFS rejects. Running the class with the JAR on HADOOP_CLASSPATH skips RunJar.
+Write-Explain 'Windows fix: putting WordCount.jar on HADOOP_CLASSPATH and running `hadoop WordCount` avoids RunJar POSIX permission errors on NTFS.'
 $prevConfDir   = $env:HADOOP_CONF_DIR
 $prevClasspath = $env:HADOOP_CLASSPATH
 $env:HADOOP_CONF_DIR  = $LocalConfDir
@@ -228,6 +246,9 @@ Add-Result 'WordCount job (local runner)' (($r.ExitCode -eq 0) -and $completed -
 
 # --- 5. Inspect output --------------------------------------------------------
 Write-Step '5. Output'
+# _SUCCESS is an empty marker file written by FileOutputCommitter only when all reducers finish cleanly.
+# part-r-00000 holds the sorted (key, count) output from Reducer 0.
+Write-Explain '_SUCCESS is the zero-byte commit marker; part-r-00000 holds Reducer 0 output sorted lexicographically by Text key.'
 $r = Invoke-Hdfs @('dfs', '-ls', $HdfsOutputDir)
 $listing = $r.Output -join "`n"
 Add-Result '_SUCCESS + part-r-00000 present' (

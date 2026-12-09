@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://scikit-learn.org/"><img src="https://img.shields.io/badge/Federated%20Learning-FedAvg-4B8BBE?logo=python&logoColor=white" alt="Federated Learning"></a>
   <a href="https://numpy.org/"><img src="https://img.shields.io/badge/Edge%20Computing-3%20Clients-013243?logo=numpy&logoColor=white" alt="NumPy"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-10-Federated-Learning-Edge/notebooks/Practical_10_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-10-Federated-Learning-Edge/notebooks/Practical_10_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -53,6 +53,10 @@ Implement and verify a deterministic multi-round **Federated Learning (FedAvg)**
 2. Run **Runtime → Run all**.
 3. Confirm the final cell prints `RESULT: 8/8 checks passed.` and `Practical completed successfully.`
 
+### 1-Click Windows Explorer Run
+
+Double-click [RUN_PRACTICAL_10.bat](RUN_PRACTICAL_10.bat) inside `Practical-10-Federated-Learning-Edge/` to execute `notebooks\Practical_10_BDFDS.ipynb` via `jupyter nbconvert --to notebook --execute --inplace` and keep the window open (`pause`).
+
 ### Local Jupyter
 
 ```powershell
@@ -63,6 +67,20 @@ jupyter notebook Practical-10-Federated-Learning-Edge/notebooks/Practical_10_BDF
 ```
 
 Then select **Run → Run All Cells**. All cells use `SEED = 42` for deterministic results.
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Step / Construct | What It Does Internally |
+|---|---|
+| `train_test_split(..., stratify=y)` & `StandardScaler` | Splits 569 rows into 426 train / 143 test with preserved class ratios and zero-mean/unit-std scaling. |
+| `np.array_split(X_train, 3)` | Partitions the 426 training rows into 3 isolated edge silos (`142` records each) with zero raw data sharing. |
+| `SGDClassifier(loss="log_loss", eta0=0.05, max_iter=5)` | Trains local logistic regression on each client starting from `coef_init=global_coef`, `intercept_init=global_intercept`. |
+| `sum(w * c for w, c in zip(weights, local_coefs))` | Performs sample-weighted **FedAvg** parameter aggregation (`w_k = n_k / N`) on the central coordinator. |
+| `sigmoid(X_test @ global_coef.ravel() + global_intercept[0])` | Evaluates the aggregated global model on `X_test` to compute per-round Accuracy and Log-Loss (`0.0885 -> 0.0697`). |
+| `LogisticRegression(max_iter=2000).fit(X_train, y_train)` | Trains a centralized baseline on combined data (`98.60%`) to benchmark against FedAvg (`97.90%`). |
+| Final Verification (`8/8`) | Dynamically asserts 3 clients, weight sum `1.0`, finite global weights, 5 rounds, loss decrease, `>= 90%` accuracy, and `0` raw records shared. |
 
 ---
 

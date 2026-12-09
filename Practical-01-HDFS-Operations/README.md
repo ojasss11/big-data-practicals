@@ -305,7 +305,27 @@ Local `data/downloaded_input.txt` should match `Hello Hadoop`.
 
 ---
 
+## Line-by-Line Explanation for Faculty
+
+| Command / Flag | What It Does Internally (NameNode vs. DataNode) |
+|---|---|
+| `jps` | Queries the local JVM process table to confirm `NameNode` (metadata master) and `DataNode` (block worker) are running. |
+| `start-dfs.cmd` | Starts the NameNode and DataNode daemons; NameNode loads `FsImage` + `EditLog` into RAM and awaits DataNode heartbeats. |
+| `hdfs dfsadmin -safemode get` | Checks whether NameNode has received enough DataNode block reports to exit read-only **Safe Mode** (`Safe mode is OFF`). |
+| `hdfs dfs -mkdir -p /lab1/input` | Creates `/lab1` and `/lab1/input` directory **inodes** in NameNode metadata only (`-p` creates missing parents without error). Zero DataNode blocks are allocated. |
+| `hdfs dfs -put -f <local> /lab1/input/` | Registers a file inode on NameNode, allocates a block on DataNode, and streams local bytes into the DataNode block (`-f` overwrites if the file already exists). |
+| `hdfs dfs -ls /lab1/input` | Reads directory entries, permissions, replication factor, size, and timestamps purely from **NameNode metadata** (no DataNode block I/O). |
+| `hdfs dfs -cat /lab1/input/input.txt` | Asks NameNode for the file's block locations, then streams raw block bytes directly from **DataNode** to `stdout`. |
+| `hdfs dfs -cp -f <src> <dst>` | Creates a **new NameNode inode** and allocates/writes **new DataNode block replicas** (`-f` overwrites an existing destination). |
+| `hdfs dfs -rm -f /lab1/input/backup.txt` | Removes the file inode from NameNode metadata and schedules DataNode block deletion (`-f` ignores missing files so re-runs stay idempotent). |
+| `hdfs dfs -mv <src> <dst>` | Updates **only the NameNode namespace pointer** in `EditLog` (`O(1)` metadata rename); DataNode blocks remain untouched on disk. |
+| `hdfs dfs -get -f <hdfs> <local>` | Resolves block locations via NameNode, reads block bytes from **DataNode**, and writes the file to the local filesystem (`-f` overwrites local target). |
+
+---
+
 ## Exam Quick-Run & Troubleshooting
+
+**1-Click Windows Explorer Run:** Double-click [RUN_PRACTICAL_1.bat](RUN_PRACTICAL_1.bat) inside `Practical-01-HDFS-Operations/`. It runs `scripts/run_hdfs_lab.ps1` with `-ExecutionPolicy Bypass`, prints live `[EXPLAIN]` internals, keeps the window open (`pause`), and automatically opens `http://localhost:9870` in your default browser when all 11 checks pass.
 
 **One-command run (Windows, from the repository root):**
 

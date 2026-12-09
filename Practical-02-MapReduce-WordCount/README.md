@@ -365,7 +365,28 @@ Keys are sorted as Hadoop `Text`.
 
 ---
 
+## Line-by-Line Explanation for Faculty
+
+| Component / Command / Flag | What It Does Internally |
+|---|---|
+| `TokenizerMapper` (`Mapper<Object, Text, Text, IntWritable>`) | Splits each HDFS input line on `\s+` and emits `(word, 1)` pairs using reusable `Text` and `IntWritable` Writables. |
+| `IntSumReducer` (`Reducer<Text, IntWritable, Text, IntWritable>`) | Receives each unique `Text` key with all its grouped `1`s after Shuffle & Sort, sums them, and writes `(word, total)` to HDFS. |
+| `WordCount.main()` (`Job` driver) | Binds `TokenizerMapper`, `IntSumReducer`, `Text`/`IntWritable` output types, HDFS input/output paths (`args[0]`, `args[1]`), and calls `job.waitForCompletion(true)`. |
+| `jps` & `dfsadmin -safemode get` | Verifies `NameNode` + `DataNode` JVMs are alive and NameNode has exited read-only Safe Mode before staging data. |
+| `javac -classpath "$(hadoop classpath)" -d build/classes src/WordCount.java` | Compiles `WordCount.java` against Hadoop's common/mapreduce JARs into 3 `.class` files (`WordCount`, `TokenizerMapper`, `IntSumReducer`). |
+| `jar cf WordCount.jar -C build/classes .` | Packages the compiled `.class` files into `WordCount.jar` (`c` = create, `f` = filename, `-C` = change directory). |
+| `hdfs dfs -rm -r -f -skipTrash /lab2/output` | Deletes any prior `/lab2/output` directory (`FileOutputFormat` intentionally aborts if the output path already exists). |
+| Temp `mapred-site.xml` (`mapreduce.framework.name=local`) | Forces Hadoop's `LocalJobRunner` so Map, Shuffle & Sort, and Reduce run in-JVM without requiring YARN daemons. |
+| `HADOOP_CLASSPATH=WordCount.jar` + `hadoop WordCount` | Launches `WordCount` directly on Windows, bypassing `hadoop jar` (`RunJar`) which fails on NTFS due to POSIX permission calls. |
+| `_SUCCESS` & `part-r-00000` | `_SUCCESS` is the 0-byte commit marker written on clean completion; `part-r-00000` holds Reducer 0 output sorted lexicographically by `Text` key. |
+
+---
+
 ## Exam Quick-Run & Troubleshooting
+
+### 1-Click Windows Explorer Run
+
+Double-click [RUN_PRACTICAL_2.bat](RUN_PRACTICAL_2.bat) inside `Practical-02-MapReduce-WordCount/`. It runs `scripts\run_wordcount_lab.ps1` with `-ExecutionPolicy Bypass`, prints live `[EXPLAIN]` internals, and keeps the terminal open (`pause`).
 
 ### One-command run (Windows)
 

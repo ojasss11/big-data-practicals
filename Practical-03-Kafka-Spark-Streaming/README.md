@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://kafka.apache.org/34/documentation.html"><img src="https://img.shields.io/badge/Apache%20Kafka-3.4.0%20KRaft-black?logo=apachekafka&logoColor=white" alt="Apache Kafka 3.4.0"></a>
   <a href="https://spark.apache.org/docs/3.5.0/structured-streaming-programming-guide.html"><img src="https://img.shields.io/badge/Apache%20Spark-3.5.9%20Structured%20Streaming-orange?logo=apachespark&logoColor=white" alt="Apache Spark"></a>
-  <a href="https://colab.research.google.com/github/liamdev07/big-data-practicals/blob/main/Practical-03-Kafka-Spark-Streaming/notebooks/Practical_3_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/ojasss11/big-data-practicals/blob/main/Practical-03-Kafka-Spark-Streaming/notebooks/Practical_3_BDFDS.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -71,7 +71,9 @@ flowchart LR
 > [!IMPORTANT]
 > Run this notebook on **Google Colab (Linux)**, not on local Windows. It uses `apt-get`, `bash`, `/content` paths and the Kafka `.sh` scripts, and starts the broker as a Linux subprocess.
 
-1. Open the notebook with the **Open in Colab** badge above, or upload [`notebooks/Practical_3_BDFDS.ipynb`](notebooks/Practical_3_BDFDS.ipynb) at [colab.research.google.com](https://colab.research.google.com/).
+**1-Click Windows Explorer Launch:** Double-click [OPEN_PRACTICAL_3_COLAB.bat](OPEN_PRACTICAL_3_COLAB.bat) inside `Practical-03-Kafka-Spark-Streaming/` to open the notebook directly in Google Colab.
+
+1. Open the notebook with the **Open in Colab** badge above (or [OPEN_PRACTICAL_3_COLAB.bat](OPEN_PRACTICAL_3_COLAB.bat)), or upload [`notebooks/Practical_3_BDFDS.ipynb`](notebooks/Practical_3_BDFDS.ipynb) at [colab.research.google.com](https://colab.research.google.com/).
 2. Use a fresh runtime: **Runtime → Disconnect and delete runtime**, then reconnect.
 3. **Runtime → Run all**, or run the cells top to bottom. Do not skip cells: later cells use `kafka_proc`, `spark` and `streaming_queries`.
 4. Wait for section 12 to print `RESULT: 11/11 checks passed.` (it raises `AssertionError` if any check fails).
@@ -110,6 +112,24 @@ The notebook's sections (the table of contents is in Colab's left sidebar):
 | `Readings aggregated` below 40 | Some events were produced before the query fixed its `latest` offsets. Re-run from section 5; the check only requires more than 0. |
 
 </details>
+
+---
+
+## Line-by-Line Explanation for Faculty
+
+| Stage / API / Flag | What It Does Internally |
+|---|---|
+| `kafka-storage.sh random-uuid` & `format -t <uuid> -c server.properties` | Initializes the KRaft metadata log directory (`__cluster_metadata`) with a unique cluster ID so Kafka runs without ZooKeeper. |
+| `kafka-server-start.sh config/kraft/server.properties` | Launches a single combined Kafka broker + KRaft controller process listening on `localhost:9092`. |
+| `kafka-topics.sh --create --topic sensor-data --partitions 1 --replication-factor 1` | Registers the `sensor-data` topic in KRaft metadata with 1 partition and replication factor 1 (single-broker lab). |
+| `KafkaProducer(value_serializer=lambda v: json.dumps(v).encode("utf-8"))` | Serializes each Python sensor dict into UTF-8 JSON bytes and publishes it to `sensor-data`; `.get(timeout=10)` awaits broker ack. |
+| `spark.readStream.format("kafka").option("subscribe", "sensor-data")` | Connects Spark Structured Streaming to Kafka using `spark-sql-kafka-0-10`; each Kafka message arrives as binary `key`/`value` + `offset`/`timestamp`. |
+| `from_json(col("value").cast("string"), sensor_schema)` | Casts raw Kafka bytes to UTF-8 string and parses JSON fields (`device`, `temperature`, `humidity`, `event_time`) into typed Spark columns. |
+| `withWatermark("event_ts", "5 seconds")` | Tracks event-time progress (`max(event_ts) - 5s`) so Spark can safely finalize closed windows and bound state memory. |
+| `groupBy(window(col("event_ts"), "10 seconds"), col("device"))` | Assigns each event to a non-overlapping 10-second tumbling window and computes `avg(temperature)`, `avg(humidity)`, and `count` per device. |
+| `.format("memory").queryName("windowed_metrics").outputMode("complete")` | Materializes the full aggregated window table in driver memory so `spark.sql(...)` can query live results directly. |
+| `q.processAllAvailable()` | Blocks until Spark drains all Kafka offsets currently available in `sensor-data` before stopping the streaming queries. |
+| Section 12 Dynamic Checks (`11/11`) | Queries live Python, Java 17, port `9092`, topic metadata, partition end offset, Spark `lastProgress`, null counts, and window widths (`10s`). |
 
 ---
 
