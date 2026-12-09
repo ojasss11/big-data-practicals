@@ -365,6 +365,84 @@ Keys are sorted as Hadoop `Text`.
 
 ---
 
+## Exam Quick-Run & Troubleshooting
+
+### One-command run (Windows)
+
+From the repository root:
+
+```powershell
+.\Practical-02-MapReduce-WordCount\scripts\run_wordcount_lab.ps1
+```
+
+If script execution is blocked:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Practical-02-MapReduce-WordCount\scripts\run_wordcount_lab.ps1
+```
+
+The script is safe to re-run. It:
+
+1. Checks `jps` for NameNode + DataNode (runs `start-dfs.cmd` if missing) and waits for safe mode OFF.
+2. Compiles `src/WordCount.java` against `hadoop classpath` into `build/classes` and packages `WordCount.jar`.
+3. Uploads `data/input.txt` to `/lab2/input/` and deletes the old `/lab2/output`.
+4. Runs the job with the local runner (YARN not required).
+5. Prints `part-r-00000`, compares it with counts computed from `input.txt`, and prints a PASS/FAIL table. Exit code is `0` only if every check passes.
+
+Expected ending:
+
+```text
+OVERALL: PASS (12/12 checks)
+```
+
+### Windows fix: `'posix:permissions' not supported`
+
+On Windows, Hadoop 3.4.0 `hadoop jar` crashes before the job starts:
+
+```text
+Exception in thread "main" java.lang.UnsupportedOperationException: 'posix:permissions' not supported as initial attribute
+    at org.apache.hadoop.util.RunJar.run(RunJar.java:296)
+```
+
+`RunJar` unpacks the JAR into a temp directory created with POSIX permissions, which NTFS rejects. The script avoids `RunJar` by putting the JAR on the classpath and running the class directly. It also forces local mode with a temporary `mapred-site.xml`, because `WordCount` does not use `ToolRunner`, so a `-Dmapreduce.framework.name=local` argument would be read as the input path.
+
+Manual equivalent:
+
+```powershell
+# Temporary conf dir with mapreduce.framework.name=local
+$conf = "$env:TEMP\lab2-hadoop-conf-local"
+Copy-Item "$env:HADOOP_HOME\etc\hadoop" $conf -Recurse -Force
+@'
+<?xml version="1.0"?>
+<configuration>
+  <property>
+    <name>mapreduce.framework.name</name>
+    <value>local</value>
+  </property>
+</configuration>
+'@ | Set-Content "$conf\mapred-site.xml" -Encoding ASCII
+
+$env:HADOOP_CONF_DIR  = $conf
+$env:HADOOP_CLASSPATH = (Resolve-Path Practical-02-MapReduce-WordCount\WordCount.jar).Path
+hdfs dfs -rm -r -f /lab2/output
+hadoop WordCount /lab2/input /lab2/output
+Remove-Item Env:HADOOP_CONF_DIR, Env:HADOOP_CLASSPATH
+```
+
+### Common errors
+
+| Symptom | Fix |
+|---------|-----|
+| `'posix:permissions' not supported` | Use `HADOOP_CLASSPATH` + `hadoop WordCount` (above) instead of `hadoop jar`. |
+| `Output directory ... already exists` | `hdfs dfs -rm -r -f /lab2/output` |
+| `Name node is in safe mode` | Wait, or `hdfs dfsadmin -safemode leave` |
+| `package org.apache.hadoop... does not exist` | Compile with `javac -classpath (hadoop classpath) ...` |
+| `ClassNotFoundException: WordCount` | `HADOOP_CLASSPATH` must point to an existing `WordCount.jar`; re-run the script to rebuild it. |
+| `Connection refused` to `localhost:9000` | HDFS not running: `start-dfs.cmd`, then `jps` |
+| `WARN ... Implement the Tool interface` | Harmless; the driver does not use `ToolRunner`. |
+
+---
+
 ## Expected vs actual
 
 | Check | Expected | Actual |
@@ -382,11 +460,15 @@ Keys are sorted as Hadoop `Text`.
 ```text
 Practical-02-MapReduce-WordCount/
 ├── README.md
+├── WordCount.jar              # generated, gitignored
+├── build/                     # generated, gitignored
+│   └── classes/
 ├── data/
 │   └── input.txt
 ├── screenshots/
 │   └── 03_mapreduce_wordcount_output.png
 ├── scripts/
+│   └── run_wordcount_lab.ps1
 └── src/
     └── WordCount.java
 ```

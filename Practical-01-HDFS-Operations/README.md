@@ -305,6 +305,45 @@ Local `data/downloaded_input.txt` should match `Hello Hadoop`.
 
 ---
 
+## Exam Quick-Run & Troubleshooting
+
+**One-command run (Windows, from the repository root):**
+
+```powershell
+.\Practical-01-HDFS-Operations\scripts\run_hdfs_lab.ps1
+# If script execution is blocked:
+powershell -ExecutionPolicy Bypass -File .\Practical-01-HDFS-Operations\scripts\run_hdfs_lab.ps1
+```
+
+The script checks `jps`, runs `start-dfs.cmd` if NameNode/DataNode are missing, waits for safe mode OFF, then runs `mkdir`, `put`, `ls`, `cat`, `cp`, `mv`, and `get -f`. It ends with a PASS/FAIL table and `OVERALL: PASS (11/11 checks)` (exit code `0`). Use `-StartupTimeoutSec 180` on slow machines.
+
+**Verify in the NameNode Web UI:**
+
+1. Open [http://localhost:9870](http://localhost:9870); **Overview** should show `active` and **Live Nodes = 1**.
+2. Go to **Utilities → Browse the file system** and open `/lab1/input`.
+3. Expect `input.txt` and `backup.txt`, each **14 B**.
+
+**If `start-dfs.cmd` stalls** (no NameNode/DataNode in `jps`, or the daemon windows close immediately), start each daemon in its own terminal and keep both open:
+
+```powershell
+# Terminal 1
+hdfs namenode
+# Terminal 2
+hdfs datanode
+# Terminal 3, once both log that they started
+jps
+.\Practical-01-HDFS-Operations\scripts\run_hdfs_lab.ps1
+```
+
+| Symptom | Fix |
+|---------|-----|
+| `Connection refused ... localhost:9000` | NameNode not up yet; wait, or start it manually as above |
+| `Name node is in safe mode` | Wait for the DataNode to report, or `hdfs dfsadmin -safemode leave` |
+| `jps` hangs or is not found | Check `JAVA_HOME` and that `%JAVA_HOME%\bin` is on `PATH` |
+| `mv: ... File exists` | Run `hdfs dfs -rm -f /lab1/input/backup.txt` (the script does this) |
+
+---
+
 ## Layout
 
 ```text
@@ -320,6 +359,7 @@ Practical-01-HDFS-Operations/
 │   ├── 04_hdfs_daemons_mkdir_local_file.png
 │   └── 05_hdfs_cp_mv_get_workspace.png
 └── scripts/
+    └── run_hdfs_lab.ps1
 ```
 
 ---

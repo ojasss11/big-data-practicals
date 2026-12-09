@@ -1,6 +1,7 @@
 # Compiled Java
 *.class
 *.jar
+build/
 
 # Logs
 *.log

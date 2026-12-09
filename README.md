@@ -9,7 +9,7 @@
 <h1 align="center">Big Data Practicals</h1>
 
 <p align="center">
-  Hands-on Apache Hadoop labs: <strong>HDFS</strong> operations and <strong>MapReduce WordCount</strong>.<br>
+  Hands-on Big Data labs covering Hadoop (<strong>HDFS</strong>, <strong>MapReduce</strong>), <strong>Kafka &amp; Spark Streaming</strong>, <strong>Pig</strong>, <strong>HiveQL</strong>, <strong>NoSQL</strong>, <strong>Spark MLlib</strong>, <strong>Collaborative Filtering</strong>, <strong>Spark NLP</strong>, and <strong>Federated Learning</strong>.<br>
   Course: <strong>Big Data Framework</strong> (<code>03023401PE02</code>)
 </p>
 
@@ -54,10 +54,24 @@ Continue with [Practical 01](Practical-01-HDFS-Operations/README.md) and [Practi
 
 ## Practicals
 
-| # | Module | What you learn | Guide |
-|---|--------|----------------|-------|
-| 01 | HDFS Operations | NameNode / DataNode, `mkdir`, `put`, `ls`, `cat`, `cp`, `mv`, `get` | [README](Practical-01-HDFS-Operations/README.md) |
-| 02 | MapReduce WordCount | YARN, `TokenizerMapper`, `IntSumReducer`, `_SUCCESS` / `part-r-*` | [README](Practical-02-MapReduce-WordCount/README.md) |
+| # | Module | What you learn | Runtime | Guide |
+|---|--------|----------------|---------|-------|
+| 01 | HDFS Operations | NameNode / DataNode, `mkdir`, `put`, `ls`, `cat`, `cp`, `mv`, `get` | Local Windows Hadoop | [README](Practical-01-HDFS-Operations/README.md) |
+| 02 | MapReduce WordCount | YARN, `TokenizerMapper`, `IntSumReducer`, `_SUCCESS` / `part-r-*` | Local Windows Hadoop | [README](Practical-02-MapReduce-WordCount/README.md) |
+| 03 | Kafka + Spark Streaming | Kafka broker/topics, Structured Streaming, windowed aggregation | Google Colab / Linux | [README](Practical-03-Kafka-Spark-Streaming/README.md) · [Notebook](Practical-03-Kafka-Spark-Streaming/notebooks/Practical_3_BDFDS.ipynb) |
+| 04 | Apache Pig Analytics | Pig Latin (`LOAD`, `FILTER`, `GROUP`, `FOREACH`, `ORDER`, `STORE`) | Google Colab / Linux | [README](Practical-04-Apache-Pig-Analytics/README.md) · [Notebook](Practical-04-Apache-Pig-Analytics/notebooks/Practical_4_BDFDS.ipynb) |
+| 05 | HiveQL Analytics | `SELECT`, `GROUP BY`/`HAVING`, `CASE WHEN`, `JOIN`, CTEs, partition pruning | Colab or Local Jupyter | [README](Practical-05-Hive-HiveQL-Analytics/README.md) · [Notebook](Practical-05-Hive-HiveQL-Analytics/notebooks/Practical_5_BDFDS.ipynb) |
+| 06 | NoSQL: MongoDB & HBase | Document CRUD (`pymongo`) and Wide-Column CRUD (`hbsh`) | Google Colab / Linux | [README](Practical-06-NoSQL-MongoDB-HBase/README.md) · [Notebook](Practical-06-NoSQL-MongoDB-HBase/notebooks/Practical_6_BDFDS.ipynb) |
+| 07 | Spark MLlib Pipeline | `VectorAssembler`, `StandardScaler`, `RandomForestClassifier`, AUC-ROC | Google Colab / Linux | [README](Practical-07-Spark-MLlib/README.md) · [Notebook](Practical-07-Spark-MLlib/notebooks/Practical_7_BDFDS.ipynb) |
+| 08 | Recommendation System | Item-based CF (Mahout pattern), cosine similarity, Top-N ranking | Colab or Local Jupyter | [README](Practical-08-Recommendation-System-Mahout/README.md) · [Notebook](Practical-08-Recommendation-System-Mahout/notebooks/Practical_8_BDFDS.ipynb) |
+| 09 | Twitter Sentiment (Spark) | Spark SQL regex cleaning, `HashingTF` + `IDF`, `LogisticRegression` | Google Colab / Linux | [README](Practical-09-Twitter-Sentiment-Spark/README.md) · [Notebook](Practical-09-Twitter-Sentiment-Spark/notebooks/Practical_9_BDFDS.ipynb) |
+| 10 | Federated Learning (Edge) | Multi-round FedAvg across 3 edge clients, zero raw data shared | Colab or Local Jupyter | [README](Practical-10-Federated-Learning-Edge/README.md) · [Notebook](Practical-10-Federated-Learning-Edge/notebooks/Practical_10_BDFDS.ipynb) |
+
+> [!NOTE]
+> **Runtime Environments:**
+> - **Local Windows Hadoop** (single-node pseudo-distributed cluster): Practicals **01–02**.
+> - **Google Colab / Linux** (Ubuntu container with Java/Kafka/Pig/MongoDB/HBase/Spark): Practicals **03–04, 06–07, 09**.
+> - **Google Colab or Local Jupyter** (pure Python / DuckDB / scikit-learn): Practicals **05, 08, 10**.
 
 ```mermaid
 flowchart LR
@@ -95,13 +109,45 @@ big-data-practicals/
 │   ├── data/
 │   ├── screenshots/
 │   └── scripts/
-└── Practical-02-MapReduce-WordCount/
+├── Practical-02-MapReduce-WordCount/
+│   ├── README.md
+│   ├── data/
+│   ├── screenshots/
+│   ├── scripts/
+│   └── src/
+│       └── WordCount.java
+├── Practical-03-Kafka-Spark-Streaming/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_3_BDFDS.ipynb
+├── Practical-04-Apache-Pig-Analytics/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_4_BDFDS.ipynb
+├── Practical-05-Hive-HiveQL-Analytics/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_5_BDFDS.ipynb
+├── Practical-06-NoSQL-MongoDB-HBase/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_6_BDFDS.ipynb
+├── Practical-07-Spark-MLlib/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_7_BDFDS.ipynb
+├── Practical-08-Recommendation-System-Mahout/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_8_BDFDS.ipynb
+├── Practical-09-Twitter-Sentiment-Spark/
+│   ├── README.md
+│   └── notebooks/
+│       └── Practical_9_BDFDS.ipynb
+└── Practical-10-Federated-Learning-Edge/
     ├── README.md
-    ├── data/
-    ├── screenshots/
-    ├── scripts/
-    └── src/
-        └── WordCount.java
+    └── notebooks/
+        └── Practical_10_BDFDS.ipynb
 ```
 
 Build products (`*.class`, `*.jar`, `output/`, `_SUCCESS`, logs) are ignored. See [`.gitignore`](.gitignore).
