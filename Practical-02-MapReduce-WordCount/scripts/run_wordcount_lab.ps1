@@ -3,7 +3,8 @@
     Practical 02 - MapReduce WordCount: end-to-end lab runner.
 
 .DESCRIPTION
-    1. Checks jps for NameNode and DataNode (runs start-dfs.cmd if missing) and waits for safe mode OFF.
+    1. Checks jps for NameNode and DataNode (launches `hdfs namenode` / `hdfs datanode` minimized if missing),
+       then polls TCP localhost:9000 and `hdfs dfsadmin -safemode get` until safe mode is OFF.
     2. Compiles src/WordCount.java against `hadoop classpath` into build/classes and packages WordCount.jar.
     3. Uploads data/input.txt to /lab2/input/ and deletes any old /lab2/output.
     4. Runs the job with mapreduce.framework.name=local (no YARN needed). The class is launched with
@@ -78,11 +79,29 @@ function Invoke-Hdfs([string[]]$HdfsArgs) {
     }
 }
 
+function Test-TcpPort([string]$HostName, [int]$Port) {
+    $client = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $async = $client.BeginConnect($HostName, $Port, $null, $null)
+        if ($async.AsyncWaitHandle.WaitOne(1000, $false)) {
+            $client.EndConnect($async)
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
 function Wait-HdfsReady([int]$TimeoutSec) {
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     do {
-        $state = & hdfs dfsadmin -safemode get 2>&1 | ForEach-Object { "$_" }
-        if ($state -match 'Safe mode is OFF') { return $true }
+        if (Test-TcpPort '127.0.0.1' 9000) {
+            $state = & hdfs dfsadmin -safemode get 2>&1 | ForEach-Object { "$_" }
+            if ($state -match 'Safe mode is OFF') { return $true }
+        }
         Start-Sleep -Seconds 3
     } while ((Get-Date) -lt $deadline)
     return $false
@@ -111,7 +130,7 @@ function Write-Summary {
 
 # --- Pre-flight ---------------------------------------------------------------
 Write-Step 'Pre-flight'
-foreach ($tool in 'jps', 'hdfs', 'hadoop', 'javac', 'jar', 'start-dfs.cmd') {
+foreach ($tool in 'jps', 'hdfs', 'hadoop', 'javac', 'jar') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
         Write-Host "Required command '$tool' not found on PATH. Check JAVA_HOME / HADOOP_HOME." -ForegroundColor Red
         exit 1
@@ -139,10 +158,16 @@ $daemons = Get-HdfsDaemons
 $daemons.Lines | ForEach-Object { Write-Host "  $_" }
 
 if (-not ($daemons.NameNode -and $daemons.DataNode)) {
-    Write-Host 'NameNode/DataNode not running - starting start-dfs.cmd ...' -ForegroundColor Yellow
-    Write-Explain 'start-dfs.cmd launches NameNode and DataNode; MapReduce reads input and writes output through HDFS.'
-    # Own console window: start-dfs.cmd's `start` children die when the caller has no console.
-    Start-Process -FilePath (Get-Command start-dfs.cmd).Source -WindowStyle Minimized
+    $hdfsExe = (Get-Command hdfs).Source
+    Write-Explain 'Launching missing HDFS daemons directly via minimized `hdfs namenode` / `hdfs datanode` (avoids start-dfs.cmd popups).'
+    if (-not $daemons.NameNode) {
+        Write-Host 'NameNode not running - starting `hdfs namenode` (minimized) ...' -ForegroundColor Yellow
+        Start-Process -FilePath $hdfsExe -ArgumentList 'namenode' -WindowStyle Minimized
+    }
+    if (-not $daemons.DataNode) {
+        Write-Host 'DataNode not running - starting `hdfs datanode` (minimized) ...' -ForegroundColor Yellow
+        Start-Process -FilePath $hdfsExe -ArgumentList 'datanode' -WindowStyle Minimized
+    }
     $deadline = (Get-Date).AddSeconds($StartupTimeoutSec)
     do {
         Start-Sleep -Seconds 3
@@ -158,9 +183,9 @@ if (-not $daemonsUp) {
     Write-Summary
 }
 
-# jps lists NameNode before its RPC port is up, and it rejects writes until safe mode is OFF.
-Write-Host 'Waiting for NameNode RPC and safe mode OFF ...' -ForegroundColor Yellow
-Write-Explain 'dfsadmin -safemode get confirms NameNode exited read-only safe mode and can accept input/output writes.'
+# jps lists NameNode before its RPC port (9000) is up, and it rejects writes until safe mode is OFF.
+Write-Host 'Waiting for TCP localhost:9000 and safe mode OFF ...' -ForegroundColor Yellow
+Write-Explain 'Polls TCP localhost:9000 and `dfsadmin -safemode get` so NameNode RPC is listening and safe mode is OFF.'
 $ready = Wait-HdfsReady $StartupTimeoutSec
 Add-Result 'NameNode ready (safe mode OFF)' $ready
 if (-not $ready) {
